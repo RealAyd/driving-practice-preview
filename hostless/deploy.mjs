@@ -14,7 +14,7 @@ const events=['checkout.session.completed','checkout.session.async_payment_succe
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 
 // Values that must never be printed: the secrets passed in, and those generated here (added as they are made).
-const sensitive=new Set(['HOSTLESS_TOKEN','STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET','RESEND_API_KEY'].map(k=>process.env[k]).filter(v=>v&&v.length>=8));
+const sensitive=new Set(['HOSTLESS_TOKEN','STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET','RESEND_API_KEY','GOOGLE_MAPS_BROWSER_KEY'].map(k=>process.env[k]).filter(v=>v&&v.length>=8));
 /** An API error message with every known secret, and anything shaped like a credential or connection string, masked. */
 function redact(text){
   let t=String(text);
@@ -92,7 +92,7 @@ async function main(){
     updates.set('MONGODB_URI',scoped.toString());
   }
   if(!names.has('SESSION_SECRET')){const s=randomBytes(48).toString('base64');sensitive.add(s);updates.set('SESSION_SECRET',s)}
-  for(const key of ['STRIPE_SECRET_KEY','RESEND_API_KEY','GOOGLE_CLIENT_ID','APPLE_SERVICES_ID'])if(process.env[key])updates.set(key,process.env[key]);
+  for(const key of ['STRIPE_SECRET_KEY','RESEND_API_KEY','GOOGLE_CLIENT_ID','APPLE_SERVICES_ID','GOOGLE_MAPS_BROWSER_KEY'])if(process.env[key])updates.set(key,process.env[key]);
   for(const [key,value] of Object.entries({NODE_ENV:'production',APP_BASE_URL:appBaseUrl,EMAIL_FROM:'Driving Practice <support@drivingpractice.live>',EMAIL_REPLY_TO:'support.drivingpractice@gmail.com',ADMIN_EMAILS:'dosumuaybamo1@gmail.com'}))updates.set(key,value);
   const environmentVariables=[...vars.filter(v=>!updates.has(v.name)).map(v=>({name:v.name,keepExistingValue:true})),...[...updates].map(([name,value])=>({name,value}))];
   if(!existing){

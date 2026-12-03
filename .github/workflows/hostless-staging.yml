@@ -101,6 +101,13 @@ jobs:
           git -C .release commit --allow-empty -m 'Build simulator Hostless staging release'
           git -C .release push origin HEAD:hostless-staging-release
           echo "commit=$(git -C .release rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Map key for See the place
+        # The GOOGLE_MAPS_BROWSER_KEY secret, else the browser key the first app already serves; masked, never printed.
+        env:
+          KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then KEY=$(curl -fsSL https://raw.githubusercontent.com/RealAyd/driving-simulator-vr/main/index.html | sed -n -E 's/.*GOOGLE_MAPS_API_KEY = "([^"]+)".*/\1/p' | head -1 || true); fi
+          if [ -n "$KEY" ]; then echo "::add-mask::$KEY"; echo "GOOGLE_MAPS_BROWSER_KEY=$KEY" >> "$GITHUB_ENV"; echo "Map key set"; else echo "No map key: See the place stays hidden"; fi
       - name: Configure and deploy isolated Hostless staging
         env:
           HOSTLESS_TOKEN: ${{ secrets.HOSTLESS_TOKEN }}
