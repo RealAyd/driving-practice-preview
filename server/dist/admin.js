@@ -119,6 +119,40 @@ export class Admin {
         const now = (await this.store.findAccount({ id: accountId })).unlimitedUntil;
         return { result: r === 'ok' ? 'ok' : 'duplicate', unlimitedUntil: now && now.getTime() > Date.now() ? now.toISOString() : null };
     }
+    /**
+     * Outage credit: every pass (not a lifetime one) that was running during an outage gets back the time it lost, added
+     * after what it has now (or from now, if it has since run out). Without `apply` nothing changes: it lists who would
+     * get what. Applying is recorded in the ledger, once per account and outage however often it is asked.
+     */
+    async outageCredit(by, input) {
+        const from = typeof input.from === 'string' ? new Date(input.from) : null, to = typeof input.to === 'string' ? new Date(input.to) : null, now = Date.now();
+        if (!from || !to || isNaN(from.getTime()) || isNaN(to.getTime()) || to <= from || to.getTime() > now || to.getTime() - from.getTime() > 7 * DAY)
+            return { error: 'range' };
+        const apply = input.apply === true;
+        const held = (await this.store.listAccounts({ limit: 100_000 })).filter(a => a.unlimitedUntil && a.unlimitedUntil > from && a.unlimitedUntil.getTime() < LIFETIME.getTime());
+        const accounts = [];
+        for (const a of held) {
+            // (A pass first bought after the outage lost nothing: something must have granted it before the outage ended.)
+            if (!(await this.store.ledger({ accountId: a.id, types: ['purchase', 'promo', 'adjustment'], until: to })).length)
+                continue;
+            const until = a.unlimitedUntil, lost = Math.min(to.getTime(), until.getTime()) - from.getTime();
+            const minutes = Math.round(lost / 60_000);
+            if (minutes < 1)
+                continue;
+            const newUntil = new Date(Math.max(until.getTime(), now) + lost);
+            let result;
+            if (apply) {
+                const r = await this.store.appendLedger({ product: 'simulator', accountId: a.id, type: 'adjustment', sessionsDelta: 0, amountPence: 0, currency: 'gbp', actor: 'admin', by,
+                    reason: `Outage credit: ${minutes} minutes (${from.toISOString().slice(0, 16)}Z to ${to.toISOString().slice(0, 16)}Z)`,
+                    idempotencyKey: `outage:${from.toISOString()}:${to.toISOString()}:${a.id}` });
+                result = r === 'ok' ? 'ok' : 'duplicate';
+                if (r === 'ok')
+                    await this.store.updateAccount(a.id, { unlimitedUntil: newUntil });
+            }
+            accounts.push({ id: a.id, email: a.email, minutes, until: until.toISOString(), newUntil: newUntil.toISOString(), ...(result ? { result } : {}) });
+        }
+        return { applied: apply, minutes: Math.round((to.getTime() - from.getTime()) / 60_000), accounts };
+    }
     /** The people who agreed to offers by email: a spreadsheet of email, when they agreed and where. */
     async marketingCsv() {
         const people = (await this.store.listAccounts({ marketing: true, limit: 100_000 })).filter(a => a.email && a.marketing?.consent);

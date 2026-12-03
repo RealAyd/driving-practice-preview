@@ -11,7 +11,8 @@ import { Premium } from './premium.js';
 import { MemoryPremiumStore, MongoPremiumStore } from './premiumStore.js';
 import { MockPracticalApi } from './practical.js';
 import { HttpPracticalApi } from './practicalClient.js';
-import { describe, notReady, retrying } from './startup.js';
+import { describe, retrying } from './startup.js';
+import { DbWatch, alertEmail, frontDoor } from './health.js';
 const config = loadConfig();
 // The production artifact must never run against a test Stripe key or fake providers.
 if (config.devFakes || config.stripeMode !== 'live' || !/^(rk|sk)_live_/.test(config.stripeSecretKey ?? '')) {
@@ -22,11 +23,20 @@ process.on('unhandledRejection', e => console.error('Unhandled rejection:', desc
 const outbox = config.devFakes ? new OutboxMailer() : null;
 // The API, once the database is reached; until then requests are answered "starting" (notReady). The server listens
 // straight away and keeps trying the database rather than exiting: a database restarting is an outage, not a crash loop.
-let service = null, serve = null;
-const handler = (_service, _outbox) => (req, res) => serve ? serve(req, res) : notReady(req, res);
+let serve = null, reached = null;
+const mailer = outbox ?? resendMailer(config);
+// The database is asked every 15 seconds. Unreachable for 3 minutes: the owner is emailed (and again when it is back).
+// ALERT_EMAILS, or else the admins, or else the support inbox.
+const alertTo = (process.env['ALERT_EMAILS'] ?? '').split(',').map(s => s.trim()).filter(Boolean);
+const watch = new DbWatch(() => reached ? reached.ping() : Promise.reject(new Error('not connected yet')), async (kind, since, now) => {
+    const m = alertEmail(kind, config.appBaseUrl, since, now);
+    console.error(`Database ${kind === 'down' ? 'unreachable' : 'back'}: alerting.`);
+    await Promise.all((alertTo.length ? alertTo : config.adminEmails.length ? config.adminEmails : [config.supportInbox]).map(to => mailer.send({ to, ...m })));
+});
+setInterval(() => void watch.check(), 15_000).unref();
 void (async () => {
     const store = config.devFakes && !config.mongoUri ? new MemoryStore() : await retrying(() => MongoStore.connect(config.mongoUri), (attempt, e, wait) => console.error(`Database not reached (attempt ${attempt}): ${describe(e)}; trying again in ${wait} s`));
-    const ready = new Service(config, store, outbox ?? resendMailer(config), config.devFakes ? fakeIdentities : identityVerifier(config), config.devFakes ? fakeStripe(config) : stripeApi(config), config.devFakes ? new OutboxPusher() : config.supportPushUrl ? ntfyPusher : null);
+    const ready = new Service(config, store, mailer, config.devFakes ? fakeIdentities : identityVerifier(config), config.devFakes ? fakeStripe(config) : stripeApi(config), config.devFakes ? new OutboxPusher() : config.supportPushUrl ? ntfyPusher : null);
     // Practical Premium: only with PRACTICAL_PREMIUM=1 under local fakes (config.ts), against the mocked Practical.
     if (config.practicalPremium) {
         const premiumStore = store instanceof MongoStore ? new MongoPremiumStore(store.database) : new MemoryPremiumStore();
@@ -47,7 +57,8 @@ void (async () => {
         ready.premium = new Premium(premiumStore, api, config.practicalPremium);
         console.log(`Practical Premium on (${live ? 'live Practical' : 'local mock'}).`);
     }
-    service = ready;
+    reached = store;
+    await watch.check();
     serve = api(ready, outbox);
     console.log('Database reached: the API is answering.');
     // Support's worker: overdue reminders and the email/push outbox, every 20 seconds and as soon as something is queued.
@@ -61,7 +72,7 @@ void (async () => {
     ready.support.onQueued = () => setImmediate(work);
     setInterval(work, 20_000).unref();
 })();
-createServer(withStatic(handler(service, outbox), fileURLToPath(new URL('../../dist-sim/', import.meta.url)))).listen(config.port, '0.0.0.0', () => {
+createServer(withStatic(frontDoor(watch, () => serve), fileURLToPath(new URL('../../dist-sim/', import.meta.url)))).listen(config.port, '0.0.0.0', () => {
     // (Names and modes only: never a key.)
     console.log(`Driving Practice API on :${config.port}; ${config.devFakes ? 'LOCAL FAKES (no real email, sign-in or payments)' : `Stripe ${config.stripeMode} mode`}; app ${config.appBaseUrl}`);
 });

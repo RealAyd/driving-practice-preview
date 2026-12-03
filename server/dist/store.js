@@ -12,6 +12,7 @@ export const freshTrial = () => ({ lesson: TRIAL_EACH, test: TRIAL_EACH, free: T
 export const DRIVE_OUTCOMES = ['completed', 'collision', 'left-route', 'time-limit', 'abandoned'];
 export class MemoryStore {
     support = new MemorySupportStore();
+    async ping() { }
     accounts = new Map();
     entries = [];
     drives = new Map();

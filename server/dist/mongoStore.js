@@ -23,6 +23,7 @@ export class MongoStore {
     }
     /** The database itself, for stores kept beside this one (Practical Premium's, premiumStore.ts). */
     get database() { return this.db; }
+    async ping() { await this.db.command({ ping: 1 }); }
     static async connect(uri) {
         const client = new MongoClient(uri);
         try {
