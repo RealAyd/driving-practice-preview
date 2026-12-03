@@ -1,2 +1,0 @@
-import"./index-BChyYkRV.js";import{i as e,n as t,o as n,r,s as i,t as a}from"./glTFLoader.pure-BFe09kD-.js";e(),i();export{a as ArrayItem,n as GLTFFileLoader,t as GLTFLoader,r as LoadBoundingInfoFromPositionAccessor,e as RegisterGLTF2Loader};
-//# sourceMappingURL=glTFLoader-Dy5Xfgr2.js.map
