@@ -81,6 +81,10 @@ p:empty{display:none}
 <section data-panel="customers" hidden>
 <div class="card"><form class="row" id="customer-search"><input type="search" id="customer-q" placeholder="Email, referral code or account id"><button class="primary">Search</button><a id="marketing-export" href="/api/admin/marketing">Emails for offers (CSV)</a></form></div>
 <div class="card scroll"><table><thead><tr><th>Email</th><th>Joined</th><th class="num">Sessions</th><th class="num">Starter left</th><th>Paid</th><th>Invited by link</th></tr></thead><tbody id="customer-rows"></tbody></table></div>
+<div class="card"><h2>Outage credit</h2>
+<form class="row" id="outage"><label class="small soft">From (UTC) <input type="datetime-local" id="outage-from" required></label><label class="small soft">To (UTC) <input type="datetime-local" id="outage-to" required></label>
+<button class="primary">Preview</button><button type="button" id="outage-apply" disabled>Give the time back</button></form>
+<div id="outage-msg"></div><div class="scroll"><table><tbody id="outage-rows"></tbody></table></div></div>
 </section>
 
 <section data-panel="customer" hidden>
@@ -301,6 +305,24 @@ function renderCustomer(){
     el('td',{class:d.status==='failed'?'warn':''},(d.status==='ended'?`ended: ${ENDED[d.outcome]??d.outcome}`:d.status)+(d.refunded?' (given back)':'')),el('td',{},d.due?'On completion':d.paidFrom==='sessions'?'Sessions':d.paidFrom==='admin'?'Admin':d.paidFrom==='trial'?'Free try':`Starter: ${POT[d.paidFrom]}`))),
     ...(drives.length?[]:[el('tr',{},el('td',{colSpan:5,class:'soft'},'No drives yet.'))]));
 }
+// ---- Outage credit: preview who lost pass time, then give it back (each account once per outage) ----
+const outageRange=()=>({from:`${$('outage-from').value}:00Z`,to:`${$('outage-to').value}:00Z`});
+const outageShow=r=>{
+  msg($('outage-msg'),r.accounts.length?`${r.accounts.length} ${r.accounts.length===1?'pass':'passes'}, up to ${r.minutes} minutes each${r.applied?': given back.':'.'}`:'No pass was running then.',r.applied?'ok':'');
+  $('outage-rows').replaceChildren(...r.accounts.map(a=>el('tr',{},el('td',{},a.email??a.id),el('td',{class:'num'},`${a.minutes} min`),el('td',{},`${when(a.until)} → ${when(a.newUntil)}`),el('td',{},a.result==='duplicate'?'Already given':''))));
+  $('outage-apply').disabled=r.applied||!r.accounts.length;
+};
+$('outage').onsubmit=async e=>{
+  e.preventDefault();
+  try{outageShow(await api('/api/admin/outage-credit',{...outageRange(),apply:false}))}
+  catch(err){$('outage-apply').disabled=true;msg($('outage-msg'),err.code==='range'?'Check the times: the end must be after the start, in the past, and within 7 days of it.':`Not loaded: ${err.code}`,'bad')}
+};
+$('outage-from').oninput=$('outage-to').oninput=()=>{$('outage-apply').disabled=true};
+$('outage-apply').onclick=async()=>{
+  if(!confirm('Give this time back to every pass listed?'))return;
+  $('outage-apply').disabled=true;
+  try{outageShow(await api('/api/admin/outage-credit',{...outageRange(),apply:true}))}catch(err){msg($('outage-msg'),`Not recorded: ${err.code}`,'bad')}
+};
 $('back').onclick=()=>showTab('customers');
 $('gift').onsubmit=async e=>{
   e.preventDefault();
