@@ -5,9 +5,12 @@ const commit=execFileSync('git',['-C',source,'rev-parse','HEAD'],{encoding:'utf8
 const entry=`${source}/server/src/index.ts`;
 let text=fs.readFileSync(entry,'utf8');
 if(!text.includes('withStatic(')){
-  const old='createServer(handler(service,outbox)).listen(config.port,';
-  if(!text.includes(old))throw new Error('Server entry changed; review same-origin integration before deploying');
-  text="import {withStatic} from './static.js';\nimport {fileURLToPath} from 'node:url';\n"+text.replace(old,"createServer(withStatic(handler(service,outbox),fileURLToPath(new URL('../../dist-sim/',import.meta.url)))).listen(config.port,'0.0.0.0',");
+  // The API's listener, as the server entry builds it: with the database watch in front (frontDoor) since the
+  // reliability work, or the earlier handler. /api/health goes to it like the rest of /api.
+  const listeners=['frontDoor(watch,()=>serve)','handler(service,outbox)'];
+  const listener=listeners.find(l=>text.includes(`createServer(${l}).listen(config.port,`));
+  if(!listener)throw new Error('Server entry changed; review same-origin integration before deploying');
+  text="import {withStatic} from './static.js';\nimport {fileURLToPath} from 'node:url';\n"+text.replace(`createServer(${listener}).listen(config.port,`,`createServer(withStatic(${listener},fileURLToPath(new URL('../../dist-sim/',import.meta.url)))).listen(config.port,'0.0.0.0',`);
   fs.writeFileSync(entry,text);
 }
 fs.copyFileSync('hostless/static.ts',`${source}/server/src/static.ts`);
