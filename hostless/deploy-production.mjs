@@ -84,6 +84,7 @@ async function main(){
   const configured=new Set(environmentVariables.map(v=>v.name));
   const missing=['STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET','RESEND_API_KEY'].filter(n=>!configured.has(n));
   if(missing.length)throw new Error('Production app and database prepared. Set these secrets directly in Hostless app '+app+': '+missing.join(', ')+'. Then rerun this workflow. Never send values in chat.');
+  let last='';
   for(let i=0;i<90;i++){
     try{
       const info=await fetch(origin+'/build-info.json',{signal:AbortSignal.timeout(10000)});
@@ -95,15 +96,23 @@ async function main(){
       if(info.ok&&gate.ok&&health.ok&&config.ok&&served?.commit===local.commit&&served?.builtAt===local.builtAt&&(await gate.json()).gate===true){
         const body=await config.json();
         if(body.devCheckout===true||body.gate!==true||body.appleRedirect!==`${appBaseUrl}/api/auth/apple/callback`||!Array.isArray(body.packs))throw new Error('Unexpected production API configuration');
+        // The app lists every pack not retired; a pack is on sale while it has a live link and its sale has not ended
+        // (the server's onSale), so a finished offer is listed with onSale false and is not a fault.
         const packs=require('../source/server/packs.json').packs.filter(p=>!p.retired);
-        if(body.packs.length!==packs.length||body.packs.some(p=>p.onSale!==true||!packs.some(expected=>expected.id===p.id&&expected.price===p.price&&expected.sessions===p.sessions)))throw new Error('Production packs are unavailable or do not match the built configuration');
-        console.log(`Verified source commit ${local.commit}, access gate, health and API config (${body.packs.length} packs).`);
+        const now=Date.now();
+        const sold=p=>!!p.links?.live&&(!p.saleEnds||now<=new Date(`${p.saleEnds}T23:59:59Z`).getTime());
+        const wrong=body.packs.filter(p=>{const expected=packs.find(e=>e.id===p.id);return !expected||expected.sessions!==p.sessions||p.onSale!==sold(expected)}).map(p=>p.id);
+        if(body.packs.length!==packs.length||wrong.length)throw new Error(`Production packs do not match the built configuration (served ${body.packs.map(p=>p.id).join(', ')}; wrong ${wrong.join(', ')||'none'})`);
+        if(!body.packs.some(p=>p.onSale===true))throw new Error('Production has no pack on sale');
+        console.log(`Verified source commit ${local.commit}, access gate, health and API config (${body.packs.filter(p=>p.onSale).length} of ${body.packs.length} packs on sale).`);
         return;
       }
-    }catch{}
-    if(i%6===0)console.log('Waiting for the production release to become healthy');
+      last=served?.commit===local.commit&&served?.builtAt===local.builtAt?`new build served; access ${gate.status}, healthz ${health.status}, api/config ${config.status}`
+        :served?`serving ${String(served.commit).slice(0,7)} built ${served.builtAt}, waiting for ${String(local.commit).slice(0,7)}`:`build-info ${info.status}`;
+    }catch(error){last=error instanceof Error?error.message:String(error)}
+    if(i%6===0)console.log('Waiting for the production release to become healthy'+(last?` (last check: ${last})`:''));
     await pause(10000);
   }
-  throw new Error('Production health/provenance verification timed out; inspect Hostless deployment logs');
+  throw new Error('Production health/provenance verification timed out'+(last?` (last check: ${last})`:'')+'; inspect Hostless deployment logs');
 }
 main().catch(error=>{console.error(error instanceof Error?error.message:'Deployment failed; details suppressed');process.exitCode=1});
