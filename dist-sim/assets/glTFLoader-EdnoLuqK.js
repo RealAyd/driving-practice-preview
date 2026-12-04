@@ -1,2 +1,0 @@
-import{d as e}from"./math.scalar.functions-D-i-XBaP.js";import"./index-Bb5_bsa0.js";import{i as t,l as n,n as r,r as i,t as a,u as o}from"./glTFLoader.pure-Dqp4H60V.js";var s=e({ArrayItem:()=>a,GLTFFileLoader:()=>n,GLTFLoader:()=>r,LoadBoundingInfoFromPositionAccessor:()=>i,RegisterGLTF2Loader:()=>t});t(),o();export{s as t};
-//# sourceMappingURL=glTFLoader-EdnoLuqK.js.map

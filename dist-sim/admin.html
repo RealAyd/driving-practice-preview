@@ -156,7 +156,7 @@ p:empty{display:none}
 <table><thead><tr><th>Centre</th><th>Leader</th><th class="num">Points</th><th class="num">Tests · passes</th><th>Prize</th><th></th></tr></thead><tbody id="leader-rows"></tbody></table></div>
 </section>
 <section data-panel="centres" hidden>
-<div class="card scroll"><p class="small soft" id="centres-note"></p><table><thead><tr><th>Test centre</th><th>Area</th><th class="num">Requests</th><th>First</th><th>Latest</th></tr></thead><tbody id="centre-rows"></tbody></table></div>
+<div class="card scroll"><p class="small soft" id="centres-note"></p><table><thead><tr><th>Test centre</th><th>Area</th><th class="num">Requests</th><th class="num">Premium</th><th>First</th><th>Latest</th></tr></thead><tbody id="centre-rows"></tbody></table></div>
 </section>
 
 <section data-panel="referrals" hidden>
@@ -426,9 +426,9 @@ function renderVisits(v){
 function renderCentres(d){
   const rows=d.centres;
   const date=s=>new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-  $('centres-note').textContent=rows===null?'Practical could not be reached.':`${rows.length} centres. Centres with fewer than 3 requests are not shown.`;
-  $('centre-rows').replaceChildren(...(rows??[]).map(c=>el('tr',{},el('td',{},c.centre),el('td',{},c.area),el('td',{class:'num'},c.requests),el('td',{},date(c.firstAt)),el('td',{},date(c.lastAt)))),
-    ...(rows&&!rows.length?[el('tr',{},el('td',{colSpan:5,class:'soft'},'No requests yet.'))]:[]));
+  $('centres-note').textContent=rows===null?'Practical could not be reached.':`${rows.length} centres`;
+  $('centre-rows').replaceChildren(...(rows??[]).map(c=>el('tr',{},el('td',{},c.centre),el('td',{},c.area),el('td',{class:'num'},c.requests),el('td',{class:'num'},c.premiumRequests??0),el('td',{},date(c.firstAt)),el('td',{},date(c.lastAt)))),
+    ...(rows&&!rows.length?[el('tr',{},el('td',{colSpan:6,class:'soft'},'No requests yet.'))]:[]));
 }
 function renderReferrals(r){
   $('referrals-note').textContent=`${r.referrers.length} people have brought in sign-ups. A friend gets 2 free drives on joining; the person who invited them gets 2 once the friend completes a drive (up to 10 in 30 days). ${r.refused} invites were not counted (own link or an existing person).`;
