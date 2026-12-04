@@ -45,6 +45,7 @@ export function loadConfig(env = process.env) {
         emailFrom: env['EMAIL_FROM'] ?? 'Driving Practice <support@drivingpractice.live>',
         emailReplyTo: env['EMAIL_REPLY_TO'] ?? 'support.drivingpractice@gmail.com',
         googleClientId: env['GOOGLE_CLIENT_ID'] || null,
+        mapsBrowserKey: env['GOOGLE_MAPS_BROWSER_KEY'] || null,
         appleServicesId: env['APPLE_SERVICES_ID'] || null,
         supportInbox: env['SUPPORT_INBOX'] ?? env['EMAIL_REPLY_TO'] ?? 'support.drivingpractice@gmail.com',
         supportPushUrl: env['SUPPORT_PUSH_URL'] || null,

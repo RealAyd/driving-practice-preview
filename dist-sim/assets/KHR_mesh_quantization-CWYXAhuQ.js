@@ -1,0 +1,2 @@
+import{d as e}from"./math.scalar.functions-D-i-XBaP.js";import{r as t,t as n}from"./glTFLoaderExtensionRegistry-CCZy_zZM.js";var r=`KHR_mesh_quantization`,i=class{constructor(e){this.name=r,this.enabled=e.isExtensionUsed(r)}dispose(){}},a=!1;function o(){a||(a=!0,t(r),n(r,!0,e=>new i(e)))}var s=e({KHR_mesh_quantization:()=>i,RegisterKHR_mesh_quantization:()=>o});o();export{s as t};
+//# sourceMappingURL=KHR_mesh_quantization-CWYXAhuQ.js.map
