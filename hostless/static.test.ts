@@ -46,3 +46,10 @@ it('supports HEAD and honours gzip refusal',async()=>{
   const r=await fetch(base+'/',{method:'HEAD',headers:{'Accept-Encoding':'gzip;q=0'}});
   expect(r.status).toBe(200);expect(r.headers.get('content-encoding')).toBeNull();expect(await r.text()).toBe('');
 });
+it('sends links into training to the app with the path in ?go=, keeping the query',async()=>{
+  for(const [path,location] of [['/practice/moving-off?from=app','/?go=practice%2Fmoving-off&from=app'],['/scenario/brentwood-1/4','/?go=scenario%2Fbrentwood-1%2F4'],['/scenarios/','/?go=scenarios'],['/test/brentwood','/?go=test%2Fbrentwood']]){
+    const r=await fetch(base+path,{redirect:'manual'});
+    expect(r.status).toBe(302);expect(r.headers.get('location')).toBe(location);
+  }
+  for(const path of ['/practice/a/b/c','/practice/..%2f..%2fetc','//evil.example/practice','/practice/moving_off'])expect((await fetch(base+path,{redirect:'manual'})).status).toBe(404);
+});
