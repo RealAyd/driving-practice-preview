@@ -181,6 +181,8 @@ $('reply').onsubmit=async e=>{
 (async()=>{
   try{config=await api('/api/support/config')}catch{$('offline').hidden=false;$('intro').hidden=true;return}
   $('category').replaceChildren(el('option',{value:''},'Choose…'),...config.categories.map(c=>el('option',{value:c.id},c.label)));
+  // (Opened for one kind of message, e.g. the Me tab's Send feedback: that one is chosen.)
+  if(config.categories.some(c=>c.id===params.get('category')))$('category').value=params.get('category');
   try{me=await api('/api/me')}catch{}
   if(me.signedIn){$('email').value=me.email??''}
   $('new').hidden=false;

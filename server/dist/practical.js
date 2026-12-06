@@ -14,8 +14,8 @@ export const PRACTICAL_ID = /^[A-Za-z0-9_\-:.]{1,128}$/;
 export class NotLinkedError extends Error {
     constructor() { super('Practical: not linked'); }
 }
-/** Fewer requests than this for a centre are not shown: a handful could point to who asked. */
-export const MIN_DEMAND = 3;
+/** Every requested centre counts, from 1 request (the owner's decision, 4 December 2026; Practical does the same). */
+export const MIN_DEMAND = 1;
 /** How old Practical's answer may be (ms), and how far ahead of the simulator's clock it may say it was made. */
 export const FRESH_MS = 60_000, CLOCK_SKEW_MS = 5_000;
 /** Practical's answer, checked field by field: null when anything is missing, of another kind or out of range. */
@@ -88,7 +88,7 @@ export function verifyNotice(body, timestamp, signature, secret, now = Date.now(
 /**
  * Only the fields named in CentreDemand, of the right kinds; anything else Practical sends is dropped. Dates are cut to
  * the day (UTC), centres with fewer than MIN_DEMAND requests are left out (Practical should already do both), and the
- * most requested come first.
+ * centres Premium learners asked for most come first, then the most requested.
  */
 export function cleanDemand(rows) {
     const out = [];
@@ -99,10 +99,11 @@ export function cleanDemand(rows) {
         const text = (v, n) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null;
         const centre = text(o['centre'], 120), area = text(o['area'], 12), first = text(o['firstAt'], 40), last = text(o['lastAt'], 40);
         const requests = typeof o['requests'] === 'number' && Number.isInteger(o['requests']) && o['requests'] > 0 ? o['requests'] : null;
+        const p = o['premiumRequests'], premiumRequests = typeof p === 'number' && Number.isInteger(p) && p > 0 ? Math.min(p, requests ?? 0) : 0;
         if (centre && area && first && last && requests && requests >= MIN_DEMAND && !Number.isNaN(Date.parse(first)) && !Number.isNaN(Date.parse(last)))
-            out.push({ centre, area, requests, firstAt: new Date(first).toISOString().slice(0, 10), lastAt: new Date(last).toISOString().slice(0, 10) });
+            out.push({ centre, area, requests, premiumRequests, firstAt: new Date(first).toISOString().slice(0, 10), lastAt: new Date(last).toISOString().slice(0, 10) });
     }
-    return out.sort((a, b) => b.requests - a.requests || a.centre.localeCompare(b.centre));
+    return out.sort((a, b) => b.premiumRequests - a.premiumRequests || b.requests - a.requests || a.centre.localeCompare(b.centre));
 }
 /**
  * The mock's stand-in for Practical's resolver: learner Premium while any one learner grant is active and has not
