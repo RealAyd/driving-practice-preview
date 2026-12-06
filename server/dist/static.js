@@ -12,6 +12,8 @@ const types = {
     '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
     '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
+/** The simulator's links into training: a section and up to two plain names. */
+const DEEP = /^\/(?:practice|learn|scenarios?|routes?|test|drive)(?:\/[A-Za-z0-9-]{1,64}){0,2}\/?$/;
 /** Serve only the built public directory; API requests retain their original body and headers. */
 export function withStatic(api, directory) {
     const root = resolve(directory);
@@ -32,6 +34,16 @@ export function withStatic(api, directory) {
         }
         if (path.includes('\\') || path.includes('\0') || path.split('/').some(p => p.startsWith('.')) || path === '/CNAME')
             return fail(404);
+        // Links straight into training (/practice/moving-off, /scenario/brentwood-1, /test/brentwood): the app opens them
+        // from /?go=<path> (src/app/deepLink.ts in the simulator), and shows its home screen for any it does not know.
+        if (DEEP.test(path)) {
+            const query = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+            query.delete('go');
+            const go = new URLSearchParams({ go: path.slice(1).replace(/\/$/, '') });
+            res.writeHead(302, { Location: `/?${go}${query.size ? `&${query}` : ''}`, 'Cache-Control': 'no-cache' });
+            res.end();
+            return;
+        }
         const requested = resolve(root, '.' + (path === '/' ? '/index.html' : path));
         if (!requested.startsWith(root + sep))
             return fail(404);
