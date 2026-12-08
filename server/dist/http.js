@@ -118,7 +118,7 @@ export function handler(service, outbox) {
             }
             if (method === 'GET' && path === '/api/config')
                 return send(res, 200, {
-                    gate: true, googleClientId: config.googleClientId, appleServicesId: config.appleServicesId, mapsKey: config.mapsBrowserKey, packs: service.packs(), devCheckout: config.devFakes, signInFirst: config.signInFirst,
+                    gate: true, googleClientId: config.googleClientId, appleServicesId: config.appleServicesId, mapsKey: config.mapsBrowserKey, packs: service.packs(), devCheckout: config.devFakes, signInFirst: config.signInFirst, leaderboard: config.leaderboard,
                     appleRedirect: `${config.appBaseUrl}/api/auth/apple/callback`,
                     // (Practical Premium, only when on: the scenarios open first to it.)
                     ...(service.premium ? { practicalPremium: { premiumFirst: service.premium.premiumFirstList } } : {})
