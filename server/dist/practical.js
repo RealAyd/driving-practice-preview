@@ -137,6 +137,9 @@ export class MockPracticalApi {
     accounts = new Map();
     demand = [];
     calls = 0;
+    /** Results received (by resultId, the first copy kept), and answers to give instead, in order, for tests. */
+    results = new Map();
+    answers = [];
     constructor(now = () => new Date()) {
         this.now = now;
     }
@@ -178,4 +181,15 @@ export class MockPracticalApi {
         return mockResolve(a ?? [], this.now());
     }
     async centreDemand() { return this.demand; }
+    async sendResult(r) {
+        const given = this.answers.shift();
+        if (given)
+            return given;
+        if (!this.accounts.has(r.practicalAccountId))
+            return { status: 404, detail: 'Not linked' };
+        if (this.results.has(r.resultId))
+            return { status: 200 };
+        this.results.set(r.resultId, structuredClone(r));
+        return { status: 201 };
+    }
 }

@@ -29,8 +29,24 @@ export function cleanResult(raw) {
             return label ? [{ label, driving: n(x['driving'], 99) ?? 0, serious: n(x['serious'], 99) ?? 0, dangerous: n(x['dangerous'], 99) ?? 0 }] : [];
         });
     }
+    const a = r['about'];
+    if (a && typeof a === 'object' && ABOUT_MODES.includes(a['mode'])) {
+        const about = { mode: a['mode'] };
+        const focus = text(a['focus'], 60), centre = text(a['centre'], 60), route = text(a['route'], 60);
+        if (focus && /^[a-z0-9][a-z0-9-]*$/.test(focus))
+            about.focus = focus;
+        if (centre)
+            about.centre = centre;
+        if (route)
+            about.route = route;
+        if (LEVELS.includes(a['level']))
+            about.level = a['level'];
+        out.about = about;
+    }
     return Object.keys(out).length ? out : undefined;
 }
+const ABOUT_MODES = ['test', 'drill', 'scenario', 'free'];
+const LEVELS = ['easy', 'standard', 'test'];
 /** The profile from an account's drives (newest first, as the store lists them). */
 export function profileOf(drives) {
     const done = drives.filter(d => (d.status === 'completed' || d.status === 'ended') && d.endedAt)

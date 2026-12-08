@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NOTICE_WINDOW_MS, NotLinkedError, cleanDemand, parseEntitlement, premiumConfirmed, verifyNotice } from './practical.js';
+import { afterAnswer, practicalResult } from './simResults.js';
 /**
  * Practical Premium in the simulator (Release 2, off unless PRACTICAL_PREMIUM=1): a learner's active Premium opens
  * unlimited sessions while Practical says it is active, checked afresh at each launch. It is never a credit, a pass or
@@ -38,7 +39,8 @@ export class Premium {
      */
     async report(drives, days = 30) {
         const since = new Date(this.now().getTime() - days * 86400_000);
-        return { linked: await this.store.linkCount(), days, checks: await this.store.checkCounts(since), drives: await drives(since) };
+        return { linked: await this.store.linkCount(), days, checks: await this.store.checkCounts(since), drives: await drives(since),
+            ...(this.options.results ? { results: await this.store.resultCounts(since) } : {}) };
     }
     /**
      * Back from Practical's sign-in: the state (once, for this same account, in time) and the code, exchanged server to
@@ -126,6 +128,46 @@ export class Premium {
     async status(accountId) {
         const r = await this.check(accountId, 'status');
         return r.state === 'unlinked' ? { linked: false, premium: null } : { linked: true, premium: r.state };
+    }
+    /**
+     * A finished drive of a linked learner (also one driven on the device's free try while signed in), queued once for
+     * Practical's readiness score; nothing when the switch is off, the learner is not linked or Practical does not score
+     * that kind of drive (simResults.ts).
+     */
+    async queueResult(d) {
+        if (!this.options.results)
+            return false;
+        const accountId = d.owner ?? (d.accountId.startsWith('trial:') ? null : d.accountId);
+        const link = accountId ? await this.store.findLink({ accountId }) : null;
+        const body = link ? practicalResult(d, link.practicalAccountId) : null;
+        if (!accountId || !body)
+            return false;
+        const now = this.now();
+        const queued = await this.store.queueResult({ id: d.id, accountId, body, state: 'pending', attempts: 0, nextAt: now, queuedAt: now });
+        if (queued)
+            this.onQueued?.();
+        return queued;
+    }
+    /** Called when a result is queued (index.ts sends it straight away). */
+    onQueued;
+    /**
+     * Sends the results that are due, each under its drive's id (a retry is never counted twice there). A learner
+     * Practical says is not linked any more is let go here too, as a check does; a result Practical will never take is
+     * logged by its id only.
+     */
+    async sendResults(limit = 20) {
+        if (!this.options.results)
+            return 0;
+        const due = await this.store.dueResults(this.now(), limit);
+        for (const q of due) {
+            const next = afterAnswer(q, await this.api.sendResult(q.body), this.now());
+            await this.store.updateResult(q.id, next);
+            if (next.state === 'not-linked' && (await this.store.findLink({ accountId: q.accountId }))?.practicalAccountId === q.body.practicalAccountId)
+                await this.store.unlink(q.accountId);
+            if (next.state === 'rejected' || next.state === 'gave-up')
+                console.warn(`Practical result ${q.id}: ${next.state} (${next.last})`);
+        }
+        return due.length;
     }
     /** New test-centre requests, as Practical sends them, cut to what the simulator may see. */
     async centreDemand() {

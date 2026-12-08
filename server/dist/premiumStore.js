@@ -39,6 +39,22 @@ export class MemoryPremiumStore {
         return n;
     }
     async linkCount() { return this.links.length; }
+    results = new Map();
+    async queueResult(q) { if (this.results.has(q.id))
+        return false; this.results.set(q.id, structuredClone(q)); return true; }
+    async dueResults(now, limit) {
+        return [...this.results.values()].filter(q => q.state === 'pending' && q.nextAt.getTime() <= now.getTime())
+            .sort((a, b) => a.nextAt.getTime() - b.nextAt.getTime()).slice(0, limit).map(q => structuredClone(q));
+    }
+    async updateResult(id, patch) { const q = this.results.get(id); if (q)
+        Object.assign(q, structuredClone(patch)); }
+    async resultCounts(since) {
+        const n = {};
+        for (const q of this.results.values())
+            if (q.queuedAt.getTime() >= since.getTime())
+                n[q.state] = (n[q.state] ?? 0) + 1;
+        return n;
+    }
 }
 export class MongoPremiumStore {
     db;
@@ -49,6 +65,7 @@ export class MongoPremiumStore {
     get states() { return this.db.collection('practical_link_states'); }
     get log() { return this.db.collection('entitlement_checks'); }
     get events() { return this.db.collection('practical_notice_events'); }
+    get results() { return this.db.collection('practical_results'); }
     async indexes() {
         // One Practical account to one simulator account, both ways.
         await this.links.createIndex({ practicalAccountId: 1 }, { unique: true });
@@ -56,6 +73,8 @@ export class MongoPremiumStore {
         await this.log.createIndex({ accountId: 1, at: -1 });
         await this.log.createIndex({ at: -1 });
         await this.events.createIndex({ until: 1 }, { expireAfterSeconds: 0 });
+        await this.results.createIndex({ state: 1, nextAt: 1 });
+        await this.results.createIndex({ queuedAt: -1 });
     }
     async link(l) {
         // (Replaced whole on a relink: the unique index refuses, as 'taken', a Practical account linked to another account.)
@@ -107,4 +126,26 @@ export class MongoPremiumStore {
         return n;
     }
     async linkCount() { return this.links.countDocuments({}); }
+    async queueResult(q) {
+        const { id, ...rest } = q;
+        try {
+            await this.results.insertOne({ _id: id, ...rest });
+            return true;
+        }
+        catch (e) {
+            if (e instanceof MongoServerError && e.code === 11000)
+                return false;
+            throw e;
+        }
+    }
+    async dueResults(now, limit) {
+        return (await this.results.find({ state: 'pending', nextAt: { $lte: now } }, { sort: { nextAt: 1 }, limit }).toArray()).map(({ _id, ...rest }) => ({ ...rest, id: _id }));
+    }
+    async updateResult(id, patch) { const { id: _, ...set } = patch; await this.results.updateOne({ _id: id }, { $set: set }); }
+    async resultCounts(since) {
+        const n = {};
+        for (const r of await this.results.aggregate([{ $match: { queuedAt: { $gte: since } } }, { $group: { _id: '$state', n: { $sum: 1 } } }]).toArray())
+            n[r._id] = r.n;
+        return n;
+    }
 }
