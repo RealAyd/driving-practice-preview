@@ -54,8 +54,21 @@ void (async () => {
                 { centre: 'Example Centre C', area: 'EF3', requests: 1, firstAt: '2026-11-15T09:00:00Z', lastAt: '2026-11-15T09:00:00Z' }];
             api = mock;
         }
-        ready.premium = new Premium(premiumStore, api, config.practicalPremium);
+        const premium = ready.premium = new Premium(premiumStore, api, config.practicalPremium);
         console.log(`Practical Premium on (${live ? 'live Practical' : 'local mock'}).`);
+        // Results for Practical's readiness score (PRACTICAL_RESULTS=1): sent as soon as queued, and due retries every minute.
+        if (config.practicalPremium.results) {
+            let sending = false;
+            const send = () => {
+                if (sending)
+                    return;
+                sending = true;
+                premium.sendResults().catch(e => console.error('Practical results:', describe(e))).finally(() => { sending = false; });
+            };
+            premium.onQueued = () => setImmediate(send);
+            setInterval(send, 60_000).unref();
+            console.log('Practical results on.');
+        }
     }
     reached = store;
     await watch.check();

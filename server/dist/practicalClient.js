@@ -39,6 +39,18 @@ export class HttpPracticalApi {
             throw new Error('Practical: malformed test-centre answer');
         return r;
     }
+    async sendResult(r) {
+        let res;
+        try {
+            res = await this.fetch(`${this.base}/api/integrations/simulator/results`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(this.o.timeoutMs ?? 5000),
+                headers: { Authorization: `Bearer ${this.o.premiumToken}`, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
+        }
+        catch (e) {
+            return { unreachable: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'network' };
+        }
+        const detail = await res.json().then((b) => b?.detail, () => undefined);
+        return { status: res.status, ...(typeof detail === 'string' ? { detail } : {}) };
+    }
     /** One request: JSON in and out, the credential in the header, a time limit; any failure throws (never grants). */
     async call(method, path, token, body, linked = false) {
         let res;

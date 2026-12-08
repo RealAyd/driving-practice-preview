@@ -57,7 +57,7 @@ export function loadConfig(env = process.env) {
             .map(p => devFakes && !p.links.test ? { ...p, links: { ...p.links, test: `https://buy.stripe.com/test_dev_${p.id}` } } : p),
         devFakes,
         practicalPremium: premiumOn ? { premiumFirst: (env['PRACTICAL_PREMIUM_FIRST'] ?? '').split(',').map(s => s.trim()).filter(Boolean),
-            generalAvailability: env['PRACTICAL_CHALLENGES_GA'] === '1', noticeSecret: env['PRACTICAL_NOTICE_SECRET'] || null,
+            generalAvailability: env['PRACTICAL_CHALLENGES_GA'] === '1', noticeSecret: env['PRACTICAL_NOTICE_SECRET'] || null, results: env['PRACTICAL_RESULTS'] === '1',
             live: live ? { base: env['PRACTICAL_API_BASE'], clientId: env['PRACTICAL_CLIENT_ID'], premiumToken: env['PRACTICAL_PREMIUM_TOKEN'],
                 demandToken: env['PRACTICAL_DEMAND_TOKEN'] || null } : null } : null
     };

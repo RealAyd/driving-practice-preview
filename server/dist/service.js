@@ -363,9 +363,13 @@ export class Service {
         // Finished drives stay finished (a late 'loaded' does not undo one; a completed one is never made 'ended').
         if (d.status === 'completed' || (d.status === 'ended' && status !== 'completed'))
             return true;
-        if (status === 'completed' || status === 'ended')
-            await this.store.updateDrive(driveId, { status, endedAt: new Date(),
-                outcome: status === 'completed' ? 'completed' : outcome && outcome !== 'completed' ? outcome : 'abandoned', ...(result ? { result } : {}) });
+        if (status === 'completed' || status === 'ended') {
+            const ended = { status, endedAt: new Date(), outcome: status === 'completed' ? 'completed' : outcome && outcome !== 'completed' ? outcome : 'abandoned', ...(result ? { result } : {}) };
+            await this.store.updateDrive(driveId, ended);
+            // (A linked learner's result for Practical's readiness score: queued after it is stored, never in the way.)
+            if (this.premium)
+                void this.premium.queueResult({ ...d, ...ended }).catch(e => console.error('Practical result not queued:', e instanceof Error ? e.message : e));
+        }
         else
             await this.store.updateDrive(driveId, { status });
         return true;
