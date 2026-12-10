@@ -5,6 +5,7 @@ import { Admin } from './admin.js';
 import { MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from './support.js';
 import { DRIVE_OUTCOMES } from './store.js';
 import { parseVisitEvents, summariseVisits } from './analytics.js';
+import { WeatherLookup } from './weather.js';
 /** Visit posts from one address a minute (a phone sends one every 15 s or so; a school's shared connection, many). */
 const VISIT_POSTS_PER_MINUTE = 240;
 /** The most events the Visitors tab sums up at once. */
@@ -91,6 +92,7 @@ export function handler(service, outbox) {
         res.end(JSON.stringify(data));
     };
     const redirect = (res, to) => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store' }); res.end(); };
+    const weather = new WeatherLookup(`DrivingPractice/1.0 ${config.appBaseUrl}`);
     const ipOf = (req) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?';
     return async (req, res) => {
         const url = new URL(req.url ?? '/', config.appBaseUrl);
@@ -115,6 +117,14 @@ export function handler(service, outbox) {
                     recentCache = { at: Date.now(), items: await service.recent() };
                 const age = Math.round((Date.now() - recentCache.at) / 1000);
                 return send(res, 200, { recent: recentCache.items.map(r => ({ ...r, secondsAgo: r.secondsAgo + age })) });
+            }
+            // Rain now at a centre (public; the drive follows it unless the learner chose conditions).
+            if (method === 'GET' && path === '/api/weather') {
+                const lat = Number(url.searchParams.get('lat')), lon = Number(url.searchParams.get('lon'));
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
+                    return send(res, 400, { error: 'place' });
+                const now = await weather.at(lat, lon);
+                return now ? send(res, 200, now) : send(res, 503, { error: 'unavailable' });
             }
             if (method === 'GET' && path === '/api/config')
                 return send(res, 200, {
