@@ -57,6 +57,9 @@ export function withStatic(api, directory) {
                 return fail(404);
             const ext = extname(file).toLowerCase();
             res.setHeader('Content-Type', types[ext] ?? 'application/octet-stream');
+            // The route lists and road maps the Driving Practice app reads (public, no credentials): any site may read them.
+            if (path.startsWith('/integrations/'))
+                res.setHeader('Access-Control-Allow-Origin', '*');
             const hashed = path.startsWith('/assets/') && /-[A-Za-z0-9_-]{8,}\.[^.]+$/.test(path);
             res.setHeader('Cache-Control', ext === '.html' ? 'no-cache' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
             const compress = ['.html', '.js', '.css', '.json', '.svg', '.gltf', '.txt', '.xml'].includes(ext);
