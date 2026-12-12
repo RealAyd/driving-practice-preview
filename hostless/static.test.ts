@@ -9,8 +9,8 @@ import {withStatic} from '../src/static.js';
 let directory:string,server:Server,base:string;
 beforeAll(async()=>{
   directory=await mkdtemp(join(tmpdir(),'sim-static-'));
-  await mkdir(join(directory,'assets'));
-  for(const [name,value] of Object.entries({'index.html':'<h1>Simulator</h1>','assets/main-abcdefgh.js':'console.log(1)','assets/model.glb':'model','texture.ktx2':'texture','engine.wasm':'wasm','CNAME':'production.example','robots.txt':'User-agent: *','sitemap.xml':'<urlset/>'}))await writeFile(join(directory,name),value);
+  await mkdir(join(directory,'assets'));await mkdir(join(directory,'integrations'));
+  for(const [name,value] of Object.entries({'index.html':'<h1>Simulator</h1>','assets/main-abcdefgh.js':'console.log(1)','assets/model.glb':'model','texture.ktx2':'texture','engine.wasm':'wasm','CNAME':'production.example','robots.txt':'User-agent: *','sitemap.xml':'<urlset/>','integrations/centre-routes.json':'{}'}))await writeFile(join(directory,name),value);
   await symlink('/etc/passwd',join(directory,'outside.txt'));
   server=createServer(withStatic(async(req,res)=>{
     let body='';for await(const chunk of req)body+=chunk;
@@ -52,4 +52,9 @@ it('sends links into training to the app with the path in ?go=, keeping the quer
     expect(r.status).toBe(302);expect(r.headers.get('location')).toBe(location);
   }
   for(const path of ['/practice/a/b/c','/practice/..%2f..%2fetc','//evil.example/practice','/practice/moving_off'])expect((await fetch(base+path,{redirect:'manual'})).status).toBe(404);
+});
+it('lets any site read the integration files, and nothing else',async()=>{
+  expect((await fetch(base+'/integrations/centre-routes.json')).headers.get('access-control-allow-origin')).toBe('*');
+  expect((await fetch(base+'/')).headers.get('access-control-allow-origin')).toBeNull();
+  expect((await fetch(base+'/robots.txt')).headers.get('access-control-allow-origin')).toBeNull();
 });
