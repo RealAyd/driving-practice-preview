@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><script src="theme.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Rate Driving Practice</title><style>
+:root{color-scheme:light;--ink:#0f172a;--soft:#475569;--bg:#f1f5f9;--card:#fff;--line:#e2e8f0;--accent:#0f766e;--accent-ink:#fff;--bad:#b91c1c;--good:#15803d;--chip:#f1f5f9;--up:#dcfce7;--down:#fee2e2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#f1f5f9;--soft:#94a3b8;--bg:#070b16;--card:#0d1321;--line:#1e293b;--accent:#2dd4bf;--accent-ink:#04201d;--bad:#f87171;--good:#4ade80;--chip:#1e293b;--up:#0b2a1a;--down:#2a0f12}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#f1f5f9;--soft:#94a3b8;--bg:#070b16;--card:#0d1321;--line:#1e293b;--accent:#2dd4bf;--accent-ink:#04201d;--bad:#f87171;--good:#4ade80;--chip:#1e293b;--up:#0b2a1a;--down:#2a0f12}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 64px}
+nav{margin-bottom:14px;font-size:14px}nav a{color:var(--accent)}
+h1{font-size:24px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 14px}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.thumb{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px;border-radius:16px;border:1px solid var(--line);background:var(--chip);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+.thumb span{font-size:44px;line-height:1}
+.thumb.up:hover,.thumb.up:focus-visible{background:var(--up)}.thumb.down:hover,.thumb.down:focus-visible{background:var(--down)}
+p{margin:0 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,textarea,button{font:inherit;color:var(--ink)}
+input,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+textarea{min-height:130px;resize:vertical}
+.btn{display:inline-block;cursor:pointer;background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:10px;padding:10px 16px;font-weight:600;text-decoration:none;margin:4px 8px 4px 0}
+.btn:disabled{opacity:.55;cursor:default}
+.msg{padding:10px 12px;border-radius:10px;background:var(--chip);margin:12px 0 0}.msg.bad{color:var(--bad)}.msg.ok{color:var(--good)}
+.trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<nav><a href="./">← Driving Practice</a></nav>
+
+<section id="ask">
+<h1>Enjoying Driving Practice?</h1>
+<div class="thumbs">
+<button type="button" class="thumb up" id="up" aria-label="Thumbs up"><span aria-hidden="true">👍</span>Yes</button>
+<button type="button" class="thumb down" id="down" aria-label="Thumbs down"><span aria-hidden="true">👎</span>Not yet</button>
+</div>
+</section>
+
+<section class="card" id="stores" hidden>
+<h1>Thank you!</h1>
+<p>A review helps other learners find us.</p>
+<a class="btn" id="store-ios" href="https://apps.apple.com/gb/app/driving-practice/id6785455287?action=write-review" target="_blank" rel="noopener">Review on the App Store</a>
+<a class="btn" id="store-android" href="https://play.google.com/store/apps/details?id=live.drivingpractice.app&amp;showAllReviews=true" target="_blank" rel="noopener">Review on Google Play</a>
+</section>
+
+<form class="card" id="tell" hidden novalidate>
+<h1>We'd fix it if you let us know what is lacking</h1>
+<label for="what">What's lacking?</label><textarea id="what" required maxlength="5000"></textarea>
+<label for="email">Your email</label><input id="email" type="email" autocomplete="email" required maxlength="254">
+<div class="trap" aria-hidden="true"><label for="website">Website</label><input id="website" tabindex="-1" autocomplete="off"></div>
+<button type="submit" class="btn" id="send">Send</button>
+<div id="tell-msg"></div>
+</form>
+
+<section class="card" id="thanks" hidden><h1>Thank you</h1><p>We'll look into it and reply by email.</p></section>
+
+<section class="card" id="offline" hidden><h1>We'd fix it if you let us know what is lacking</h1>
+<p>Write to <a href="mailto:support.drivingpractice@gmail.com?subject=What%20is%20lacking">support.drivingpractice@gmail.com</a>.</p></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+// Where the link came from (e.g. ?from=centre-released&centre=Stafford): kept with the message.
+const from=[params.get('from'),params.get('centre')].filter(Boolean).join(', ');
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+const show=id=>{for(const s of ['ask','stores','tell','thanks','offline'])$(s).hidden=s!==id};
+const msg=(text,kind='')=>{const b=$('tell-msg');b.replaceChildren();if(text){const d=document.createElement('div');d.className=`msg ${kind}`;d.textContent=text;b.append(d)}};
+
+// Thumbs up: the store's review page for this phone; on a computer, both stores.
+$('up').onclick=()=>{
+  const url=ios?$('store-ios').href:android?$('store-android').href:null;
+  $('store-ios').hidden=android;$('store-android').hidden=ios;
+  show('stores');
+  if(url)location.href=url;
+};
+// Thumbs down: what is lacking, to support as a suggestion.
+$('down').onclick=async()=>{
+  show('tell');$('what').focus();
+  try{const r=await fetch('/api/me',{credentials:'same-origin'});if(r.ok){const me=await r.json();if(me.signedIn&&me.email)$('email').value=me.email}}catch{}
+};
+$('tell').onsubmit=async e=>{
+  e.preventDefault();
+  const what=$('what').value.trim(),email=$('email').value.trim();
+  if(!what||!email){msg('Tell us what is lacking, and your email for our reply.','bad');return}
+  $('send').disabled=true;msg('Sending…');
+  try{
+    const res=await fetch('/api/support/tickets',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email,category:'suggestion',description:from?`${what}\n\n(Rating link: ${from})`:what,attachments:[],website:$('website').value})});
+    if(!(res.headers.get('content-type')??'').includes('json')){show('offline');return}
+    const data=await res.json();
+    if(!res.ok){
+      const why={email:'Check your email address.',description:'Tell us a little more (at least 10 characters).','slow-down':'Too many messages from here: please try again in an hour.'};
+      msg(why[data.error]??'Could not send. Try again, or email support.drivingpractice@gmail.com.','bad');return;
+    }
+    show('thanks');
+  }catch{show('offline')}
+  finally{$('send').disabled=false}
+};
+</script>
+</body></html>
