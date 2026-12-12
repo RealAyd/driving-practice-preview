@@ -24,7 +24,8 @@ jobs:
         id: source
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
-          GH_TOKEN: ${{ github.token }}
+          # (The simulator repository is private: a read-only token for it, saved as this repository's secret.)
+          GH_TOKEN: ${{ secrets.SIMULATOR_READ_TOKEN || github.token }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
@@ -40,6 +41,7 @@ jobs:
           repository: RealAyd/driving-simulator-vr
           ref: ${{ steps.source.outputs.sha }}
           path: source
+          token: ${{ secrets.SIMULATOR_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
